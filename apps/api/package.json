@@ -1,0 +1,45 @@
+{
+  "name": "@pasal-guard/api",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "build": "nest build",
+    "dev": "nest start --watch",
+    "start": "node dist/main",
+    "db:generate": "prisma generate",
+    "db:migrate": "prisma migrate dev",
+    "db:push": "prisma db push",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@aws-sdk/client-s3": "^3.750.0",
+    "@aws-sdk/s3-request-presigner": "^3.750.0",
+    "@nestjs/bullmq": "^11.0.2",
+    "@nestjs/common": "^11.0.12",
+    "@nestjs/core": "^11.0.12",
+    "@nestjs/event-emitter": "^3.0.1",
+    "@nestjs/jwt": "^11.0.0",
+    "@nestjs/platform-express": "^11.0.12",
+    "@prisma/client": "^6.5.0",
+    "bullmq": "^5.45.1",
+    "diff-match-patch": "^1.0.5",
+    "docx": "^9.3.0",
+    "pdfkit": "^0.16.0",
+    "reflect-metadata": "^0.2.2",
+    "rxjs": "^7.8.2",
+    "zod": "^3.24.2"
+  },
+  "devDependencies": {
+    "@nestjs/cli": "^11.0.5",
+    "@types/diff-match-patch": "^1.0.36",
+    "@types/express": "^5.0.1",
+    "@types/node": "^22.13.10",
+    "@types/pdfkit": "^0.13.9",
+    "prisma": "^6.5.0",
+    "tsconfig-paths": "^4.2.0",
+    "typescript": "^5.8.2",
+    "vitest": "^3.0.9"
+  }
+}
+

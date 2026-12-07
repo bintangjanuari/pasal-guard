@@ -1,0 +1,227 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+enum PlanTier {
+  FREE
+  PRO
+  AGENCY
+}
+
+enum WorkspaceRole {
+  OWNER
+  ADMIN
+  MEMBER
+}
+
+enum CreditTxType {
+  TOPUP
+  MONTHLY_GRANT
+  ANALYSIS_USAGE
+  REFUND
+}
+
+enum PaymentProvider {
+  MIDTRANS
+  XENDIT
+}
+
+enum PaymentOrderStatus {
+  PENDING
+  PAID
+  EXPIRED
+  FAILED
+}
+
+enum UserRoleContext {
+  VENDOR
+  CLIENT
+  PARTNER
+}
+
+enum ContractStatus {
+  DRAFT
+  IN_REVIEW
+  COMPLETED
+}
+
+enum FileType {
+  PDF
+  DOCX
+}
+
+enum ProcessingStatus {
+  PENDING
+  PROCESSING
+  DONE
+  FAILED
+}
+
+enum ClauseCategory {
+  PAYMENT
+  IP_RIGHTS
+  TERMINATION
+  LIABILITY
+  CONFIDENTIALITY
+  OTHER
+}
+
+enum RiskLevel {
+  HIGH
+  MEDIUM
+  LOW
+}
+
+model User {
+  id           String   @id @default(uuid()) @db.Uuid
+  email        String   @unique
+  passwordHash String?  @map("password_hash")
+  fullName     String   @map("full_name")
+  avatarUrl    String?  @map("avatar_url")
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  memberships WorkspaceMember[]
+  contracts   Contract[]
+
+  @@map("users")
+}
+
+model Workspace {
+  id            String   @id @default(uuid()) @db.Uuid
+  name          String
+  planTier      PlanTier @default(FREE) @map("plan_tier")
+  creditBalance Int      @default(0) @map("credit_balance")
+  createdAt     DateTime @default(now()) @map("created_at")
+
+  members            WorkspaceMember[]
+  creditTransactions CreditTransaction[]
+  paymentOrders      PaymentOrder[]
+  contracts          Contract[]
+
+  @@map("workspaces")
+}
+
+model WorkspaceMember {
+  id          String        @id @default(uuid()) @db.Uuid
+  workspaceId String        @map("workspace_id") @db.Uuid
+  userId      String        @map("user_id") @db.Uuid
+  role        WorkspaceRole @default(MEMBER)
+  joinedAt    DateTime      @default(now()) @map("joined_at")
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([workspaceId, userId])
+  @@index([userId])
+  @@map("workspace_members")
+}
+
+model CreditTransaction {
+  id          String       @id @default(uuid()) @db.Uuid
+  workspaceId String       @map("workspace_id") @db.Uuid
+  amount      Int
+  type        CreditTxType
+  referenceId String?      @map("reference_id")
+  createdAt   DateTime     @default(now()) @map("created_at")
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId, createdAt])
+  @@map("credit_transactions")
+}
+
+model PaymentOrder {
+  id              String             @id @default(uuid()) @db.Uuid
+  workspaceId     String             @map("workspace_id") @db.Uuid
+  externalOrderId String             @unique @map("external_order_id")
+  provider        PaymentProvider
+  amountIdr       Int                @map("amount_idr")
+  creditsGranted  Int                @map("credits_granted")
+  status          PaymentOrderStatus @default(PENDING)
+  paidAt          DateTime?          @map("paid_at")
+  createdAt       DateTime           @default(now()) @map("created_at")
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId])
+  @@map("payment_orders")
+}
+
+model Contract {
+  id               String          @id @default(uuid()) @db.Uuid
+  workspaceId      String          @map("workspace_id") @db.Uuid
+  createdBy        String          @map("created_by") @db.Uuid
+  title            String
+  counterpartyName String?         @map("counterparty_name")
+  userRoleContext  UserRoleContext @map("user_role_context")
+  status           ContractStatus  @default(DRAFT)
+  createdAt        DateTime        @default(now()) @map("created_at")
+  updatedAt        DateTime        @updatedAt @map("updated_at")
+
+  workspace Workspace         @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  creator   User              @relation(fields: [createdBy], references: [id])
+  versions  ContractVersion[]
+
+  @@index([workspaceId, updatedAt])
+  @@map("contracts")
+}
+
+model ContractVersion {
+  id               String           @id @default(uuid()) @db.Uuid
+  contractId       String           @map("contract_id") @db.Uuid
+  versionNumber    Int              @map("version_number")
+  fileStorageKey   String           @map("file_storage_key")
+  fileType         FileType         @map("file_type")
+  extractedRawText String?          @map("extracted_raw_text")
+  processingStatus ProcessingStatus @default(PENDING) @map("processing_status")
+  errorMessage     String?          @map("error_message")
+  createdAt        DateTime         @default(now()) @map("created_at")
+
+  contract Contract        @relation(fields: [contractId], references: [id], onDelete: Cascade)
+  report   AnalysisReport?
+
+  @@unique([contractId, versionNumber])
+  @@map("contract_versions")
+}
+
+model AnalysisReport {
+  id                String   @id @default(uuid()) @db.Uuid
+  contractVersionId String   @unique @map("contract_version_id") @db.Uuid
+  overallRiskScore  Int      @map("overall_risk_score")
+  executiveSummary  String   @map("executive_summary")
+  missingClauses    Json     @map("missing_clauses")
+  negotiationDraft  String?  @map("negotiation_draft")
+  llmModelUsed      String   @map("llm_model_used")
+  processingTimeMs  Int      @map("processing_time_ms")
+  createdAt         DateTime @default(now()) @map("created_at")
+
+  contractVersion ContractVersion @relation(fields: [contractVersionId], references: [id], onDelete: Cascade)
+  findings        ClauseFinding[]
+
+  @@map("analysis_reports")
+}
+
+model ClauseFinding {
+  id                        String         @id @default(uuid()) @db.Uuid
+  reportId                  String         @map("report_id") @db.Uuid
+  clauseTitle               String         @map("clause_title")
+  category                  ClauseCategory
+  riskLevel                 RiskLevel      @map("risk_level")
+  originalText              String         @map("original_text")
+  riskExplanation           String         @map("risk_explanation")
+  suggestedRevisionModerate String         @map("suggested_revision_moderate")
+  suggestedRevisionStrict   String         @map("suggested_revision_strict")
+  pageNumber                Int            @map("page_number")
+
+  report AnalysisReport @relation(fields: [reportId], references: [id], onDelete: Cascade)
+
+  @@index([reportId])
+  @@map("clause_findings")
+}
+
